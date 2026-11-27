@@ -20,6 +20,13 @@
   flex: 1 1 min(13rem, 100%);
 }
 
+.iui-box[data-direction="row"][data-wrap="false"] { flex-wrap: nowrap; }
+.iui-box[data-grow="true"] { flex: 1 1 0%; width: 100%; }
+.iui-box[data-justify="start"] { justify-content: flex-start; }
+.iui-box[data-justify="center"] { justify-content: center; }
+.iui-box[data-justify="end"] { justify-content: flex-end; }
+.iui-box[data-justify="between"] { justify-content: space-between; }
+
 .iui-box[data-direction="row"][data-align="center"] { justify-content: center; }
 .iui-box[data-direction="row"][data-align="end"] { justify-content: end; }
 .iui-box[data-align="between"] { justify-content: space-between; }

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const PlotPointSchema = z.strictObject({
   label: z.string(),
+  series: z.string().optional(),
   x: z.number().optional(),
   xFormula: z.string().optional(),
   xVar: z.string().regex(/^[A-Za-z_]\w*$/).optional(),
@@ -25,6 +26,7 @@ export const PlotBlockSchema = z.object({
   id: z.string().optional(),
   title: z.string().optional(),
   mode: z.enum(["line", "pie", "donut", "bar", "scatter"]),
+  orientation: z.enum(["vertical", "horizontal"]).optional(),
   precision: z.number().int().min(0).max(6).optional(),
   points: z.array(PlotPointSchema).min(1).optional(),
   curves: z.array(CurveSeriesSchema).min(1).optional(),
@@ -57,6 +59,7 @@ const paint = {
   fill: color.optional(),
   stroke: color.optional(),
   strokeWidth: z.number().nonnegative().optional(),
+  dashed: z.boolean().optional(),
   opacity: z.number().min(0).max(1).optional(),
 };
 const position = {

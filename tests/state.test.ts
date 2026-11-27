@@ -9,6 +9,7 @@ import { renderBits } from "../src/runtime/blocks/bits.js";
 import { renderChart } from "../src/runtime/blocks/chart.js";
 import { renderChoices } from "../src/runtime/blocks/choices.js";
 import { renderCode } from "../src/runtime/blocks/code.js";
+import { renderCompare } from "../src/runtime/blocks/compare.js";
 import { renderGraph } from "../src/runtime/blocks/graph.js";
 import { renderPlot } from "../src/runtime/blocks/plot.js";
 import { renderTable } from "../src/runtime/blocks/table.js";
@@ -551,5 +552,184 @@ test("draggable plot points, play_var animation, bits fields, and pie/bar plots 
     state.stopPlaying();
     (globalThis as { document?: unknown }).document = previousDocument;
     (globalThis as { DOMPoint?: unknown }).DOMPoint = previousDomPoint;
+  }
+});
+
+test("comparison bars, table inline bars, compare bars, and horizontal plot render proportional widths and ratios", () => {
+  const previousDocument = (globalThis as { document?: unknown }).document;
+  const previousButton = (globalThis as { HTMLButtonElement?: unknown }).HTMLButtonElement;
+  class MockButton {}
+  type MockEl = {
+    tagName: string;
+    className: string;
+    textContent: string;
+    type?: string;
+    hidden: boolean;
+    scope?: string;
+    colSpan?: number;
+    children: MockEl[];
+    attributes: Map<string, string>;
+    style: Record<string, string> & { setProperty: (k: string, v: string) => void };
+    classList: { add: (n: string) => void; toggle: (n: string, f?: boolean) => void; contains: (n: string) => boolean };
+    setAttribute: (k: string, v: string) => void;
+    getAttribute: (k: string) => string | null;
+    append: (...nodes: MockEl[]) => void;
+    appendChild: (child: MockEl) => MockEl;
+    replaceChildren: (...nodes: MockEl[]) => void;
+    addEventListener: () => void;
+  };
+  const makeEl = (tag = "div"): MockEl => {
+    const classes = new Set<string>();
+    const sync = (node: MockEl) => {
+      for (const name of node.className.split(/\s+/).filter(Boolean)) classes.add(name);
+    };
+    const base = tag === "button" ? new MockButton() : {};
+    const node: MockEl = Object.assign(base, {
+      tagName: tag,
+      className: "",
+      textContent: "",
+      hidden: false,
+      children: [],
+      attributes: new Map<string, string>(),
+      style: Object.assign(Object.create(null), { setProperty: (k: string, v: string) => { node.style[k] = v; } }),
+      classList: {
+        add: (name: string) => { sync(node); classes.add(name); },
+        toggle: (name: string, f?: boolean) => {
+          sync(node);
+          if (f === undefined ? !classes.has(name) : f) classes.add(name);
+          else classes.delete(name);
+        },
+        contains: (name: string) => { sync(node); return classes.has(name); },
+      },
+      setAttribute: (k: string, v: string) => {
+        node.attributes.set(k, v);
+        if (k === "class") node.className = v;
+      },
+      getAttribute: (k: string) => node.attributes.get(k) ?? null,
+      append: (...nodes: MockEl[]) => { node.children.push(...nodes); },
+      appendChild: (child: MockEl) => { node.children.push(child); return child; },
+      replaceChildren: (...nodes: MockEl[]) => { node.children = [...nodes]; },
+      addEventListener: () => {},
+    }) as MockEl;
+    return node;
+  };
+  const walk = (root: MockEl, pred: (n: MockEl) => boolean, out: MockEl[] = []): MockEl[] => {
+    if (pred(root)) out.push(root);
+    for (const child of root.children) if (child && Array.isArray(child.children)) walk(child, pred, out);
+    return out;
+  };
+  (globalThis as { HTMLButtonElement?: unknown }).HTMLButtonElement = MockButton;
+  (globalThis as { document?: unknown }).document = {
+    createElement: (tag: string) => makeEl(tag),
+    createElementNS: (_ns: string, tag: string) => makeEl(tag),
+    createTextNode: (text: string) => Object.assign(makeEl("#text"), { textContent: text }),
+  };
+
+  try {
+    const specData = UiSpecSchema.parse({
+      title: "Comparison visuals",
+      blocks: [
+        {
+          kind: "chart",
+          unit: "ms",
+          better: "low",
+          baseline: "min",
+          target: 5,
+          targetLabel: "SLA",
+          bars: [{ label: "Fast", value: 2 }, { label: "Slow", value: 8 }],
+        },
+        {
+          kind: "table",
+          columns: [
+            { key: "name", label: "Name" },
+            { key: "ms", label: "Latency", unit: "ms", bar: true },
+          ],
+          rows: [{ values: { name: "A", ms: 4 } }, { values: { name: "B", ms: 8 } }],
+        },
+        {
+          kind: "compare",
+          columns: ["A", "B"],
+          rows: [{ criterion: "Latency", values: ["2 ms", "8 ms"], numericValues: [2, 8], winnerIndex: 0 }],
+        },
+        {
+          kind: "plot",
+          mode: "bar",
+          orientation: "horizontal",
+          unit: "ms",
+          points: [{ label: "Prefill", value: 10 }, { label: "Decode", value: 25 }],
+        },
+      ],
+    });
+    const state = new UiStateStore();
+    state.initDefaults(specData.blocks);
+    const ctx = state.createContext(() => makeEl() as unknown as HTMLElement);
+    const chartEl = renderChart(specData.blocks[0] as Extract<typeof specData.blocks[number], { kind: "chart" }>, ctx) as unknown as MockEl;
+    const tableEl = renderTable(specData.blocks[1] as Extract<typeof specData.blocks[number], { kind: "table" }>, ctx) as unknown as MockEl;
+    const compareEl = renderCompare(specData.blocks[2] as Extract<typeof specData.blocks[number], { kind: "compare" }>, ctx) as unknown as MockEl;
+    const plotEl = renderPlot(specData.blocks[3] as Extract<typeof specData.blocks[number], { kind: "plot" }>, ctx) as unknown as MockEl;
+    state.activateBindings([ctx]);
+    state.notifyScopeChange();
+
+    const barRows = walk(chartEl, (n) => n.classList.contains("iui-bar-row"));
+    assert.equal(barRows[0].classList.contains("best"), true);
+    assert.equal(barRows[1].classList.contains("best"), false);
+    const ratios = walk(chartEl, (n) => n.classList.contains("iui-bar-ratio"));
+    assert.deepEqual(ratios.map((n) => n.textContent), ["1.00×", "4.00×"]);
+    const target = walk(chartEl, (n) => n.classList.contains("iui-chart-target"))[0];
+    assert.equal(target.style.left, "62.5%");
+
+    const cellFills = walk(tableEl, (n) => n.classList.contains("iui-cell-bar-fill"));
+    assert.deepEqual(cellFills.map((n) => n.style.width), ["50.0%", "100.0%"]);
+    const cellVals = walk(tableEl, (n) => n.classList.contains("iui-cell-bar-val"));
+    assert.deepEqual(cellVals.map((n) => n.textContent), ["4 ms", "8 ms"]);
+
+    const compareFills = walk(compareEl, (n) => n.classList.contains("iui-compare-bar-fill"));
+    assert.deepEqual(compareFills.map((n) => n.style.width), ["25.0%", "100.0%"]);
+
+    const hBars = walk(plotEl, (n) => n.classList.contains("iui-plot-bar"));
+    assert.equal(hBars.length, 2);
+    assert.ok(Number(hBars[1].getAttribute("width")) > Number(hBars[0].getAttribute("width")));
+
+    const groupedSpec = UiSpecSchema.parse({
+      title: "Grouped bars",
+      blocks: [
+        {
+          kind: "chart",
+          unit: "ms",
+          better: "low",
+          baseline: "min",
+          target: 9.5,
+          bars: [
+            { label: "Triton", series: "FP16", value: 4 },
+            { label: "Triton", series: "FP8", value: 2 },
+            { label: "PyTorch", series: "FP16", value: 10 },
+          ],
+        },
+        {
+          kind: "plot",
+          mode: "bar",
+          orientation: "horizontal",
+          points: [
+            { label: "Kernel A", series: "FP16", value: 6 },
+            { label: "Kernel A", series: "FP8", value: 3 },
+          ],
+        },
+      ],
+    });
+    const groupedState = new UiStateStore();
+    groupedState.initDefaults(groupedSpec.blocks);
+    const groupedCtx = groupedState.createContext(() => makeEl() as unknown as HTMLElement);
+    const groupedChartEl = renderChart(groupedSpec.blocks[0] as Extract<typeof groupedSpec.blocks[number], { kind: "chart" }>, groupedCtx) as unknown as MockEl;
+    const groupedPlotEl = renderPlot(groupedSpec.blocks[1] as Extract<typeof groupedSpec.blocks[number], { kind: "plot" }>, groupedCtx) as unknown as MockEl;
+    groupedState.activateBindings([groupedCtx]);
+    groupedState.notifyScopeChange();
+
+    assert.equal(walk(groupedChartEl, (n) => n.classList.contains("iui-bar-group")).length, 2);
+    const targetBadge = walk(groupedChartEl, (n) => n.classList.contains("iui-chart-target-label"))[0];
+    assert.equal(targetBadge.style.transform, "translateX(-100%)");
+    assert.equal(walk(groupedPlotEl, (n) => n.classList.contains("iui-plot-bar")).length, 2);
+  } finally {
+    (globalThis as { document?: unknown }).document = previousDocument;
+    (globalThis as { HTMLButtonElement?: unknown }).HTMLButtonElement = previousButton;
   }
 });

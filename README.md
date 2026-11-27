@@ -99,10 +99,10 @@ cat docs/example.json | node dist/main.js --export - out/from-stdin.html --embed
 
 | Tool | When agents pick it | Output highlights |
 | --- | --- | --- |
-| `present_calculator` | Tunable parameters, sizing, memory, cost, or config flags | Sliders, toggles, segmented selects, live metrics/bars, copyable CLI template |
-| `present_decision` | Choosing between 2–4 concrete options with trade-offs | Winner-highlighted comparison matrix, option cards, checklist |
+| `present_calculator` | Tunable parameters, sizing, memory, cost, or static KPI/comparison bars | Sliders, toggles, segmented selects (optional), live metrics/comparison bars, copyable CLI template |
+| `present_decision` | Choosing between 2–4 concrete options with trade-offs or numeric benchmarks | Winner-highlighted comparison matrix with inline numeric bars, option cards, checklist |
 | `present_diagram` | Layered call chains, pipelines, or dependency topologies | Cycle-safe auto-layout (`graph`), node groups, icon badges, reactive edge highlight |
-| `render_markup` | Custom layouts, function curves, sortable/filterable tables, tinted flow cards | JSX-like tags compiling directly to `UiSpec` with line/column diagnostics |
+| `render_markup` | Latency/benchmark bars, horizontal plots, curves, bar-enabled tables, flexible layouts | JSX-like tags compiling directly to `UiSpec` with line/column diagnostics |
 | `read_threadframe_state` | Follow-up turn after a local `--stdio` MCP Apps `statePath` save | Reads confirmed JSON snapshot (disabled over HTTP) |
 
 > `save_threadframe_state` is registered with `_meta.ui.visibility: ["app"]` so only UI actions invoke it over local `--stdio`.
@@ -141,9 +141,9 @@ Use the three shortcut tools for standard calculators, decisions, and diagrams. 
 | Layout primitives | `box`, `text`, `title`, `caption`, `badge`, `divider`, `icon` | Row/column layout, semantic tints, live inline formatting, 23 built-in SVG icons |
 | Layout containers | `grid`, `tabs`, `accordion` | Responsive grids, persistent tabs, and collapsible sections sharing live bindings |
 
-Top-level `box` and `grid` containers accept ordinary blocks plus one nested shallow `box` (`text`, `title`, `caption`, `badge`, `divider`, `icon`). Tool JSON Schemas expand statically with zero `$ref` recursion.
+Top-level `box`, `tab`, and `section` containers accept any leaf block, `grid`, or one nested `box` containing any leaf widget (`chart`, `stats`, `table`, `plot`, `controls`, atoms). Tool JSON Schemas expand statically with zero `$ref` recursion.
 
-Built-in presets for the Playground and CLI `--export`: `gpu-vram-tuner`, `runtime-compare`, `deploy-checklist`, `mcp-architecture`, `composable-workbench`, `svg-visual-lab`, `agent-launch-kit`.
+Built-in presets for the Playground and CLI `--export`: `gpu-vram-tuner`, `runtime-compare`, `deploy-checklist`, `mcp-architecture`, `composable-workbench`, `svg-visual-lab`, `agent-launch-kit`, `latency-benchmark`.
 
 ---
 

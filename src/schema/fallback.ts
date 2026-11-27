@@ -145,7 +145,8 @@ function formatBlockMarkdown(block: UiBlock, scope: VarScope): string[] {
       const total = values.reduce((sum, value) => sum + value, 0);
       block.points?.forEach((point, index) => {
         const pct = block.mode === "pie" && total > 0 ? ` (${(values[index] / total * 100).toFixed(1)}%)` : "";
-        lines.push(`- ${inline(point.label)}: ${formatNumber(values[index], block.precision)}${unit(block.unit)}${pct}`);
+        const series = point.series ? ` [${inline(point.series)}]` : "";
+        lines.push(`- ${inline(point.label)}${series}: ${formatNumber(values[index], block.precision)}${unit(block.unit)}${pct}`);
       });
       if (block.mode === "donut") {
         const center = formatNumber(plotCenter(block, scope, total), block.precision);
@@ -210,9 +211,25 @@ function formatBlockMarkdown(block: UiBlock, scope: VarScope): string[] {
       break;
     }
     case "chart": {
-      for (const bar of block.bars) {
-        const val = bar.formula ? evaluateNumericOrNull(bar.formula, scope) : (bar.value ?? 0);
-        lines.push(`- ${inline(bar.label)}: ${val === null ? "—" : `${formatNumber(val)}${unit(bar.unit || block.unit)}`}`);
+      const vals = block.bars.map((bar) => bar.formula ? evaluateNumericOrNull(bar.formula, scope) : (bar.value ?? 0));
+      const finite = vals.filter((val): val is number => val !== null && Number.isFinite(val));
+      const baseVal = !block.baseline || !finite.length ? null
+        : block.baseline === "min" ? Math.min(...finite)
+        : block.baseline === "max" ? Math.max(...finite)
+        : vals[0];
+      const bestVal = !block.better || !finite.length ? null
+        : block.better === "low" ? Math.min(...finite) : Math.max(...finite);
+      block.bars.forEach((bar, idx) => {
+        const val = vals[idx];
+        const ratio = val !== null && baseVal !== null && baseVal > 0 ? ` (${formatNumber(val / baseVal, 2)}x)` : "";
+        const best = val !== null && bestVal !== null && val === bestVal ? " [best]" : "";
+        const series = bar.series ? ` [${inline(bar.series)}]` : "";
+        const note = bar.note ? ` — ${inline(bar.note)}` : "";
+        lines.push(`- ${inline(bar.label)}${series}: ${val === null ? "—" : `${formatNumber(val, bar.precision ?? block.precision)}${unit(bar.unit || block.unit)}`}${ratio}${best}${note}`);
+      });
+      if (block.target !== undefined || block.targetFormula) {
+        const t = block.targetFormula ? evaluateNumericOrNull(block.targetFormula, scope) : (block.target ?? null);
+        if (t !== null) lines.push(`- ${inline(block.targetLabel ?? "Target")}: ${formatNumber(t, block.precision)}${unit(block.unit)}`);
       }
       break;
     }
@@ -261,7 +278,11 @@ function formatBlockMarkdown(block: UiBlock, scope: VarScope): string[] {
       lines.push(`| ${block.columns.map((column) => inline(column.label)).join(" | ")} |`);
       lines.push(`| ${block.columns.map(() => "---").join(" | ")} |`);
       for (const row of block.rows) {
-        const values = block.columns.map((column) => inline(formatCell(resolveCell(row, column, scope), column.precision)));
+        const values = block.columns.map((column) => {
+          const raw = resolveCell(row, column, scope);
+          const text = inline(formatCell(raw, column.precision));
+          return typeof raw === "number" && column.unit ? `${text}${unit(column.unit)}` : text;
+        });
         lines.push(`| ${values.join(" | ")} |`);
       }
       break;
@@ -311,14 +332,17 @@ function measureBlocks(blocks: UiBlock[], out: LayoutMetrics): number {
       case "text": total += Math.max(28, Math.ceil(block.text.length / 72) * 24); break;
       case "controls": total += block.controls.length * 52 + (block.metrics?.length ? 56 : 0); break;
       case "stats": total += Math.ceil(block.items.length / 3) * 70; break;
-      case "chart": total += block.bars.length * 36 + 32; break;
-      case "plot": total += 250 + (block.baseline ? 32 : 0); break;
+      case "chart": total += block.mode === "stacked" ? 72 : block.bars.length * 44 + (block.bars.length > 1 ? 36 : 16); break;
+      case "plot":
+        total += block.mode === "bar" && block.orientation === "horizontal"
+          ? Math.max(140, (block.points?.length ?? 2) * 34 + 60)
+          : 250 + (block.baseline ? 32 : 0);
+        break;
       case "actions": total += 44; break;
       case "bits": total += 108; break;
       case "svg": total += Math.min(block.height, 360) + 28; break;
       case "graph":
-        if (block.nodes.length > 6) out.clippedGraph = true;
-        total += Math.min(256, block.nodes.length * 46) + (block.title ? 28 : 0);
+        total += block.nodes.length * 46 + (block.title ? 28 : 0);
         break;
       case "table":
         out.maxTableRows = Math.max(out.maxTableRows, block.rows.length);

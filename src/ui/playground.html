@@ -193,6 +193,7 @@
         <option value="composable-workbench">Composable Deployment Workbench</option>
         <option value="svg-visual-lab">Vector Visual Lab</option>
         <option value="agent-launch-kit">Inference Service Launch Kit</option>
+        <option value="latency-benchmark">Latency &amp; Throughput Benchmark</option>
       </select>
       <button id="stream-btn" class="primary" type="button">Replay stream</button>
       <button id="width-btn" type="button">Width: Wide (760px)</button>
@@ -204,6 +205,9 @@
         <button id="mode-markup" type="button" aria-pressed="true">Markup</button>
         <button id="mode-json" type="button" aria-pressed="false">JSON</button>
         <select id="markup-example-select" aria-label="Load markup example">
+          <option value="benchmark">Example: Latency Benchmark</option>
+          <option value="grouped">Example: Grouped Bars</option>
+          <option value="bars">Example: Horizontal Bars</option>
           <option value="flow">Example: Tinted Flow</option>
           <option value="curve">Example: Linked Curve</option>
           <option value="diagram">Example: Auto Graph</option>
@@ -334,7 +338,7 @@
           id: msg.id,
           result: {
             protocolVersion: "2026-01-26",
-            hostInfo: { name: "threadframe-playground", version: "0.5.0" },
+            hostInfo: { name: "threadframe-playground", version: "0.6.0" },
             hostCapabilities: { openLinks: {}, message: { text: {} } },
             hostContext: { theme: hostTheme }
           }
@@ -469,7 +473,8 @@
       "mcp-architecture": "Show me how the MCP app layers fit together.",
       "composable-workbench": "Help me plan an inference deployment and check its memory budget.",
       "svg-visual-lab": "Show me how load and response change the plots and vector diagrams.",
-      "agent-launch-kit": "Help me configure targets, check readiness, and prepare a service launch command."
+      "agent-launch-kit": "Help me configure targets, check readiness, and prepare a service launch command.",
+      "latency-benchmark": "Compare latency and throughput across our inference backends."
     };
     document.getElementById("preset-select").addEventListener("change", (event) => {
       document.getElementById("user-prompt").textContent = prompts[event.target.value];

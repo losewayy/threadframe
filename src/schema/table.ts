@@ -9,6 +9,10 @@ export const TableColumnSchema = z.object({
   precision: z.number().int().min(0).max(6).optional(),
   sortable: z.boolean().optional(),
   formula: z.string().optional(),
+  bar: z.boolean().optional(),
+  barMax: z.number().positive().optional(),
+  unit: z.string().optional(),
+  tone: Tone.optional(),
 });
 
 export const TableRowSchema = z.object({

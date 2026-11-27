@@ -186,3 +186,40 @@ test("line plot accepts coordinate marker points alongside curves", () => {
   const markdown = renderFallbackMarkdown(compiled.spec);
   assert.match(markdown, /\*\*当前拐点\*\*:\s*x=125,\s*y=250/);
 });
+
+test("calculator supports static comparison bars without inputs and decision auto-scores numeric criteria", () => {
+  const staticChart = compileCalculator(CalculatorInputSchema.parse({
+    title: "Kernel Latency",
+    unit: "ms",
+    better: "low",
+    baseline: "min",
+    target: 5,
+    targetLabel: "SLA",
+    bars: [
+      { label: "Triton", value: 2 },
+      { label: "PyTorch", value: 5 },
+    ],
+  }));
+  assert.ok(staticChart.ok, staticChart.ok ? "" : staticChart.issues.join("\n"));
+  assert.equal(staticChart.spec.blocks[0]?.kind, "chart");
+  const chartMd = renderFallbackMarkdown(staticChart.spec);
+  assert.match(chartMd, /Triton: 2 ms \(1\.00x\) \[best\]/);
+  assert.match(chartMd, /PyTorch: 5 ms \(2\.50x\)/);
+  assert.match(chartMd, /SLA: 5 ms/);
+
+  const numericDecision = compileDecision(DecisionInputSchema.parse({
+    title: "Runtime pick",
+    options: [{ label: "Fast" }, { label: "Slow" }],
+    criteria: [
+      { label: "TTFT", values: [12, 36], unit: "ms", better: "low" },
+      { label: "Throughput", values: [240, 90], unit: "tok/s", better: "high" },
+    ],
+  }));
+  assert.ok(numericDecision.ok);
+  const compare = numericDecision.spec.blocks.find((block) => block.kind === "compare");
+  assert.ok(compare?.kind === "compare");
+  assert.equal(compare.rows[0].winnerIndex, 0);
+  assert.deepEqual(compare.rows[0].numericValues, [12, 36]);
+  assert.deepEqual(compare.rows[0].values, ["12 ms", "36 ms"]);
+  assert.equal(compare.rows[1].winnerIndex, 0);
+});

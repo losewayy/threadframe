@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-11-28
+
+### Added
+
+- Comparison bar charts in `chart`: 16px bar tracks, scale rulers, `better` (`low`/`high`) winner highlighting, `baseline` (`min`/`max`/`first`) ratio badges, `target`/`targetFormula` threshold lines, `note` annotations, and `series` (`group`) multi-series grouped bars with Markdown fallback parity.
+- Inline proportional bars (`bar`, `barMax`, `unit`, `tone`) on `table` columns and numeric `compare` rows (`numericValues`, `unit`, `better`).
+- Horizontal SVG bar plots (`orientation="horizontal"`) with grouped `series` support in `plot`, plus `dashed` paint flag on SVG primitives and `justify`/`wrap`/`grow` layout attributes on `box`.
+- Static comparison support in `present_calculator` (optional `inputs` with `baseline`/`better`/`unit`/`target`), numeric criteria auto-scoring in `present_decision`, `benchmark`/`bars`/`grouped` recipes in `MARKUP_RECIPES`, and the `latency-benchmark` preset.
+
+### Changed
+
+- Relaxed finite container nesting without introducing `$ref` recursion: top-level `box`, `tab`, and `section` panels accept `grid` and nested `box` containers, and inner `box` containers accept any leaf block (`chart`, `stats`, `table`, `plot`, `controls`, atoms).
+- Updated MCP `instructions`, tool descriptions, `docs/agent-prompts.md`, and the Playground to cover benchmark/latency comparisons and static bar usage.
+
 ## [0.5.0] - 2026-11-19
 
 ### Added

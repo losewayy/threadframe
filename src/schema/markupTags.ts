@@ -14,7 +14,7 @@ import { GraphBlockSchema, GraphEdgeSchema, GraphNodeSchema } from "./graph.js";
 import { TableBlockSchema, TableColumnSchema, TableRowSchema } from "./table.js";
 import { CurveSeriesSchema, PlotBlockSchema, PlotPointSchema, SvgBlockSchema, SvgElementSchema } from "./vector.js";
 
-export type BlockLevel = "root" | "box" | "grid" | "panel" | "atomic";
+export type BlockLevel = "root" | "box" | "grid" | "panel" | "leaf";
 
 export interface ChildRule {
   tag: string;
@@ -47,7 +47,8 @@ const examples: Record<string, string> = {
   select: '<select id="mode" label="Mode"><option value="fast"/><option value="safe"/></select>',
   metric: '<metric label="Total" formula={n * 2}/>',
   stat: '<stat label="Latency" value="12 ms" tone="primary"/>',
-  bar: '<bar label="GPU" formula={n * 10}/>',
+  chart: '<chart unit="ms" better="low" baseline="min"><bar label="Triton" value={1.8}/><bar label="PyTorch" value={4.5}/></chart>',
+  bar: '<bar label="GPU" value={42}/>',
   plot: '<plot mode="line" xVariable="x" xMin={0} xMax={10}><curve label="Y" formula={x * 2}/><point label="Now" x={4} y={8}/></plot>',
   curve: '<curve label="Throughput" formula={x * 2}/>',
   point: '<point label="Current" x={4} y={8}/>',
@@ -107,10 +108,10 @@ const tags = new Map<string, MarkupTag>([
   ["stats", { schema: StatsBlockSchema, block: true, list: [{ tag: "stat", field: "items" }] }],
   ["stat", { schema: StatItemSchema }],
   ["chart", { schema: ChartBlockSchema, block: true, list: [{ tag: "bar", field: "bars" }] }],
-  ["bar", { schema: ChartBarSchema }],
+  ["bar", { schema: ChartBarSchema, alias: { group: "series" } }],
   ["plot", { schema: PlotBlockSchema, block: true, list: [{ tag: "curve", field: "curves" }, { tag: "point", field: "points" }] }],
   ["curve", { schema: CurveSeriesSchema }],
-  ["point", { schema: PlotPointSchema }],
+  ["point", { schema: PlotPointSchema, alias: { group: "series" } }],
   ["graph", { schema: GraphBlockSchema, block: true, list: [{ tag: "node", field: "nodes" }, { tag: "edge", field: "edges" }] }],
   ["node", { schema: GraphNodeSchema }],
   ["edge", { schema: GraphEdgeSchema }],

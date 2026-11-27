@@ -60,11 +60,37 @@ test("markup supports declared presets, graph icons, and derived table columns",
   assert.equal(compiled.spec.actions?.[0].kind, "copy_state");
   assert.match(renderFallbackMarkdown(compiled.spec), /\b6\b/);
 
-  for (const input of [MARKUP_RECIPES.flow, MARKUP_RECIPES.curve, MARKUP_RECIPES.diagram, MARKUP_RECIPES.table, MARKUP_RECIPES.stepper, MARKUP_RECIPES.ieee754]) {
+  for (const input of [
+    MARKUP_RECIPES.benchmark, MARKUP_RECIPES.bars, MARKUP_RECIPES.grouped, MARKUP_RECIPES.flow, MARKUP_RECIPES.curve,
+    MARKUP_RECIPES.diagram, MARKUP_RECIPES.table, MARKUP_RECIPES.stepper, MARKUP_RECIPES.ieee754,
+  ]) {
     const result = compileMarkup(input);
     assert.ok(result.ok, result.ok ? "" : result.issues.join("\n"));
     assert.ok(UiSpecSchema.safeParse(result.spec).success);
   }
+  const benchmark = compileMarkup(MARKUP_RECIPES.benchmark);
+  assert.ok(benchmark.ok);
+  assert.match(renderFallbackMarkdown(benchmark.spec), /Triton fused: 1\.8 ms \(1\.00x\) \[best\]/);
+  const grouped = compileMarkup(MARKUP_RECIPES.grouped);
+  assert.ok(grouped.ok);
+  assert.match(renderFallbackMarkdown(grouped.spec), /vLLM \[FP8\]: 24\.5 ms \(1\.00x\) \[best\]/);
+  const nested = compileMarkup({
+    markup: `<box tint="neutral" padding="md">
+      <grid columns={2}>
+        <box tint="accent" padding="sm">
+          <chart better="low" baseline="min" unit="ms">
+            <bar label="A" value={2}/>
+            <bar label="B" value={6}/>
+          </chart>
+        </box>
+        <box padding="sm">
+          <stats><stat label="Speedup" value="3.0x" tone="success"/></stats>
+        </box>
+      </grid>
+    </box>`,
+  });
+  assert.ok(nested.ok, nested.ok ? "" : nested.issues.join("\n"));
+  assert.ok(UiSpecSchema.safeParse(nested.spec).success);
   const ieee = compileMarkup(MARKUP_RECIPES.ieee754);
   assert.ok(ieee.ok);
   assert.match(renderFallbackMarkdown(ieee.spec), /\[31\] \*\*Sign\*\* \(1b\)/);

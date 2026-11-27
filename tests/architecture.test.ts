@@ -100,7 +100,7 @@ const blockImports = new Set([
   `${core}svg.ts`, "src/runtime/vector.ts",
   "src/runtime/display.ts",
   "src/schema/inlineText.ts",
-  "src/runtime/graphLayout.ts", "src/runtime/table.ts", `${core}plotCurve.ts`,
+  "src/runtime/graphLayout.ts", "src/runtime/table.ts", `${core}plotCurve.ts`, `${core}plotBar.ts`,
 ]);
 
 function assertLayers(dependencies: ReadonlyMap<string, readonly string[]>): void {
@@ -111,7 +111,7 @@ function assertLayers(dependencies: ReadonlyMap<string, readonly string[]>): voi
           `${file} must not import higher layer ${target}`);
       } else if (file.startsWith(core)) {
         const corePeers = file === `${core}state.ts` ? ["types.ts", "clipboard.ts"]
-          : file === `${core}plotCurve.ts` ? ["dom.ts", "svg.ts", "types.ts"]
+          : file === `${core}plotCurve.ts` || file === `${core}plotBar.ts` ? ["dom.ts", "svg.ts", "types.ts"]
           : [];
         assert.ok(layerZero.has(target) || corePeers.some((name) => target === `${core}${name}`),
           `${file} must not import ${target}`);

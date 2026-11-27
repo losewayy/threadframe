@@ -2,7 +2,42 @@ import type { CalculatorInput, DecisionInput, DiagramInput } from "./compile.js"
 import type { UiSpec } from "./schema/uiSpec.js";
 
 export const MARKUP_RECIPES = {
-  guide: "One question, 1–3 inputs, one main visual, and 1–3 results. Aim for about 450px in chat. Keep detailed explanation in the surrounding reply.",
+  guide: "Lead with one clear visual (comparison bar chart, curve, graph, or bar-enabled table). Aim for about 450px in chat; keep detailed explanation in surrounding prose.",
+  benchmark: {
+    title: "Kernel latency comparison",
+    subtitle: "Lower is better; ratios compare against the fastest implementation.",
+    markup: `<chart unit="ms" better="low" baseline="min" target={4} targetLabel="SLA">
+  <bar label="Triton fused" value={1.8} note="best"/>
+  <bar label="PyTorch compile" value={3.2}/>
+  <bar label="PyTorch eager" value={8.4}/>
+</chart>
+<table>
+  <column key="impl" label="Implementation" sortable/>
+  <column key="ms" label="Latency" unit="ms" bar sortable/>
+  <column key="bw" label="Bandwidth" unit="GB/s" bar sortable/>
+  <row><cell key="impl" value="Triton fused"/><cell key="ms" value={1.8}/><cell key="bw" value={680}/></row>
+  <row><cell key="impl" value="PyTorch compile"/><cell key="ms" value={3.2}/><cell key="bw" value={410}/></row>
+  <row><cell key="impl" value="PyTorch eager"/><cell key="ms" value={8.4}/><cell key="bw" value={165}/></row>
+</table>`,
+  },
+  bars: {
+    title: "Stage latency breakdown",
+    markup: `<plot mode="bar" orientation="horizontal" unit="ms" xLabel="Elapsed time (ms)">
+  <point label="Tokenize" value={2.4} tone="primary"/>
+  <point label="Prefill" value={38.5} tone="warn"/>
+  <point label="Decode (128 tok)" value={19.2} tone="accent"/>
+  <point label="Post-process" value={1.1} tone="success"/>
+</plot>`,
+  },
+  grouped: {
+    title: "FP16 vs FP8 latency by backend",
+    markup: `<chart unit="ms" better="low" baseline="min">
+  <bar label="vLLM" series="FP16" value={56.4}/>
+  <bar label="vLLM" series="FP8" value={24.5}/>
+  <bar label="SGLang" series="FP16" value={51.0}/>
+  <bar label="SGLang" series="FP8" value={27.1}/>
+</chart>`,
+  },
   flow: {
     title: "From request to response",
     subtitle: "How a local request reaches the model.",

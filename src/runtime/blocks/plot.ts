@@ -1,5 +1,6 @@
 import { el } from "../core/dom.js";
 import { svgCanvas, svgNode, svgText, vectorColors } from "../core/svg.js";
+import { renderHorizontalBarPlot } from "../core/plotBar.js";
 import { renderCurvePlot } from "../core/plotCurve.js";
 import type { BlockRenderer } from "../core/types.js";
 import { evaluateNumericFormula } from "../formula.js";
@@ -7,6 +8,9 @@ import { plotCenter, plotValues } from "../vector.js";
 import { formatNumber } from "../display.js";
 
 export const renderPlot: BlockRenderer<"plot"> = (block, context) => {
+  if (block.mode === "bar" && block.orientation === "horizontal") {
+    return renderHorizontalBarPlot(block, context);
+  }
   if (block.curves?.length || block.mode === "scatter"
     || (block.mode === "line" && block.points?.some((p) => p.x !== undefined || p.xFormula !== undefined || p.xVar !== undefined))) {
     return renderCurvePlot(block, context);
@@ -131,7 +135,7 @@ export const renderPlot: BlockRenderer<"plot"> = (block, context) => {
     const label = svgText(x, bottom + 18, point.label, "iui-plot-x-tick");
     label.setAttribute("text-anchor", index === 0 ? "start" : index === points.length - 1 ? "end" : "middle");
     // Keep dense series readable without dropping their points or tooltip values.
-    if (index === 0 || index === points.length - 1 || index % Math.ceil(points.length / 6) === 0) {
+    if (points.length <= 10 || index === 0 || index === points.length - 1 || index % Math.ceil(points.length / 8) === 0) {
       canvas.appendChild(label);
     }
     const barLabel = block.mode === "bar" && points.length <= 12 ? svgText(x, top, "", "iui-plot-bar-val") : undefined;

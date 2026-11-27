@@ -55,7 +55,8 @@ export const renderTable: BlockRenderer<"table"> = (block, context) => {
       if (label instanceof HTMLButtonElement) {
         label.type = "button";
         label.appendChild(el("span", undefined, column.label));
-        const indicator = el("span", "iui-sort-mark", sort?.key === column.key ? (sort.direction === "asc" ? "↑" : "↓") : "↕");
+        const indicator = el("span", "iui-sort-mark", sort?.key === column.key && sort.direction === "desc" ? "↓" : "↑");
+        indicator.setAttribute("aria-hidden", "true");
         label.appendChild(indicator);
         label.setAttribute("aria-label", `Sort by ${column.label}`);
         const current = sort?.key === column.key ? sort.direction : undefined;
@@ -82,6 +83,14 @@ export const renderTable: BlockRenderer<"table"> = (block, context) => {
       body.replaceChildren(row);
       return;
     }
+    const colMax = new Map<string, number>();
+    for (const column of block.columns) {
+      if (!column.bar) continue;
+      if (column.barMax) { colMax.set(column.key, column.barMax); continue; }
+      const nums = rows.map((r) => resolveCell(r, column, state.scope))
+        .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+      colMax.set(column.key, Math.max(0.0001, ...nums));
+    }
     body.replaceChildren(...rows.map((row) => {
       const tr = el("tr", row.tone ? `tone ${row.tone}` : undefined);
       if (selectVar) {
@@ -106,8 +115,20 @@ export const renderTable: BlockRenderer<"table"> = (block, context) => {
       for (const column of block.columns) {
         const value = resolveCell(row, column, state.scope);
         const statusCell = column.key === block.filter?.key && typeof value === "string";
-        const cell = el("td", statusCell ? `iui-status-cell ${row.tone ?? ""}` : undefined,
-          formatCell(value, column.precision));
+        const display = `${formatCell(value, column.precision)}${typeof value === "number" && column.unit ? ` ${column.unit}` : ""}`;
+        const cell = el("td", statusCell ? `iui-status-cell ${row.tone ?? ""}` : undefined);
+        if (column.bar && typeof value === "number" && Number.isFinite(value)) {
+          const pct = Math.max(0, Math.min(100, (value / (colMax.get(column.key) ?? 1)) * 100));
+          const barWrap = el("div", "iui-cell-bar");
+          const track = el("div", "iui-cell-bar-track");
+          const fill = el("div", `iui-cell-bar-fill ${column.tone ?? row.tone ?? "primary"}`);
+          fill.style.width = `${pct.toFixed(1)}%`;
+          track.appendChild(fill);
+          barWrap.append(track, el("span", "iui-cell-bar-val", display));
+          cell.appendChild(barWrap);
+        } else {
+          cell.textContent = display;
+        }
         if (column.align) cell.style.textAlign = column.align;
         tr.appendChild(cell);
       }

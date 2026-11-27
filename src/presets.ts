@@ -541,6 +541,43 @@ export const PRESETS: Record<string, UiSpec> = {
       { label: "Copy plan", kind: "copy_state", promptTemplate: "Deployment plan: {{state_summary}}" },
     ],
   },
+  "latency-benchmark": {
+    title: "Inference Latency & Throughput Benchmark",
+    subtitle: "Compare end-to-end p95 latency and token throughput across serving configurations.",
+    badge: "Benchmark",
+    blocks: [
+      {
+        kind: "chart",
+        title: "End-to-End Latency (p95)",
+        unit: "ms",
+        better: "low",
+        baseline: "min",
+        target: 45,
+        targetLabel: "SLA",
+        bars: [
+          { label: "vLLM + FP8", value: 24.5, note: "2.3× faster vs baseline" },
+          { label: "SGLang + Radix", value: 27.1 },
+          { label: "vLLM + BF16", value: 56.4 },
+          { label: "Naive HuggingFace", value: 142.0, tone: "warn" },
+        ],
+      },
+      {
+        kind: "table",
+        title: "Detailed Breakdown",
+        columns: [
+          { key: "engine", label: "Engine", sortable: true },
+          { key: "ttft", label: "TTFT", unit: "ms", bar: true, sortable: true },
+          { key: "toks", label: "Throughput", unit: "tok/s", bar: true, tone: "success", sortable: true },
+        ],
+        rows: [
+          { values: { engine: "vLLM + FP8", ttft: 24.5, toks: 185 }, tone: "success" },
+          { values: { engine: "SGLang + Radix", ttft: 27.1, toks: 172 } },
+          { values: { engine: "vLLM + BF16", ttft: 56.4, toks: 94 } },
+          { values: { engine: "Naive HuggingFace", ttft: 142.0, toks: 31 }, tone: "warn" },
+        ],
+      },
+    ],
+  },
 };
 
 export type PresetKey = keyof typeof PRESETS;

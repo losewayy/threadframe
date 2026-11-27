@@ -13,6 +13,7 @@ export const renderSvg: BlockRenderer<"svg"> = (block, context) => {
     if (element.type === "text" && !element.fill) node.setAttribute("fill", vectorColors.text);
     if (element.stroke || outlined) node.setAttribute("stroke", vectorColors[element.stroke ?? "primary"]);
     node.setAttribute("stroke-width", String(element.strokeWidth ?? 1.5));
+    if (element.dashed) node.setAttribute("stroke-dasharray", "5 4");
     node.setAttribute("opacity", String(element.opacity ?? 1));
     if (element.type === "path") node.setAttribute("d", element.d);
     if (element.type === "polyline" || element.type === "polygon") node.setAttribute("points", element.points);

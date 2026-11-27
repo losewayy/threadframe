@@ -90,10 +90,13 @@ export const DerivedVarSchema = z.object({
 
 export const ChartBarSchema = z.object({
   label: z.string(),
+  series: z.string().optional(),
   value: z.number().optional(),
   formula: z.string().optional(),
   activeFormula: z.string().optional(),
   unit: z.string().optional(),
+  note: z.string().optional(),
+  precision: z.number().int().min(0).max(4).optional(),
   tone: z.enum(["primary", "accent", "success", "warn"]).optional(),
 });
 
@@ -102,6 +105,13 @@ export const ChartBlockSchema = z.object({
   id: z.string().optional(),
   title: z.string().optional(),
   mode: z.enum(["bars", "stacked"]).optional(),
+  baseline: z.enum(["min", "max", "first"]).optional(),
+  better: z.enum(["low", "high"]).optional(),
+  scale: z.boolean().optional(),
+  target: z.number().positive().optional(),
+  targetFormula: z.string().optional(),
+  targetLabel: z.string().optional(),
+  precision: z.number().int().min(0).max(4).optional(),
   max: z.number().positive().optional(),
   maxFormula: z.string().optional(),
   unit: z.string().optional(),
@@ -111,6 +121,9 @@ export const ChartBlockSchema = z.object({
 export const CompareRowSchema = z.object({
   criterion: z.string(),
   values: z.array(z.string()).min(1),
+  numericValues: z.array(z.number()).optional(),
+  unit: z.string().optional(),
+  better: z.enum(["low", "high"]).optional(),
   winnerIndex: z.number().int().min(0).optional(),
 });
 
@@ -213,16 +226,11 @@ export const LeafBlockSchema = z.discriminatedUnion("kind", [
 // Containers are expanded explicitly so tool JSON Schemas never need recursive refs.
 export const InnerBoxBlockSchema = z.strictObject({
   ...BoxFields,
-  children: z.array(AtomicLeafBlockSchema).min(1),
+  children: z.array(LeafBlockSchema).min(1),
 });
 const LayoutLeafSchema = z.discriminatedUnion("kind", [
   ...LeafBlockSchema.options, InnerBoxBlockSchema,
 ]);
-export const BoxBlockSchema = z.strictObject({
-  ...BoxFields,
-  children: z.array(LayoutLeafSchema).min(1),
-});
-
 export const InnerGridBlockSchema = z.object({
   kind: z.literal("grid"),
   id: z.string().optional(),
@@ -231,9 +239,14 @@ export const InnerGridBlockSchema = z.object({
   children: z.array(LayoutLeafSchema).min(1),
 });
 export const GridBlockSchema = InnerGridBlockSchema;
-const ContainerChildSchema = z.discriminatedUnion("kind", [
-  ...LayoutLeafSchema.options, InnerGridBlockSchema,
+const BoxChildSchema = z.discriminatedUnion("kind", [
+  ...LeafBlockSchema.options, InnerBoxBlockSchema, InnerGridBlockSchema,
 ]);
+export const BoxBlockSchema = z.strictObject({
+  ...BoxFields,
+  children: z.array(BoxChildSchema).min(1),
+});
+const ContainerChildSchema = BoxChildSchema;
 
 export const TabItemSchema = z.object({
   id: z.string(),
@@ -487,8 +500,8 @@ export interface PartialUiSpecResult {
   isComplete: boolean;
 }
 
-function partialBlockChildren(raw: unknown, depth = 0): { value: unknown; pending: boolean } {
-  if (!raw || typeof raw !== "object" || depth > 3) return { value: raw, pending: false };
+function partialBlockChildren(raw: unknown, depth = 0, insideBoxOrGrid = false): { value: unknown; pending: boolean } {
+  if (!raw || typeof raw !== "object" || depth > 4) return { value: raw, pending: false };
   const block = raw as Record<string, unknown>;
   const lists: Record<string, Array<[string, z.ZodType]>> = {
     plot: [["points", PlotPointSchema], ["curves", CurveSeriesSchema]],
@@ -514,8 +527,8 @@ function partialBlockChildren(raw: unknown, depth = 0): { value: unknown; pendin
     return { value, pending };
   }
   let pending = false;
-  const children = (items: unknown, schema: z.ZodType) => Array.isArray(items) ? items.flatMap((item) => {
-    const parsed = partialBlockChildren(item, depth + 1);
+  const children = (items: unknown, schema: z.ZodType, nested = insideBoxOrGrid) => Array.isArray(items) ? items.flatMap((item) => {
+    const parsed = partialBlockChildren(item, depth + 1, nested);
     if (!schema.safeParse(parsed.value).success) {
       pending = true;
       return [];
@@ -524,15 +537,16 @@ function partialBlockChildren(raw: unknown, depth = 0): { value: unknown; pendin
     return [parsed.value];
   }) : items;
   let value: unknown = raw;
-  if (block.kind === "grid" || block.kind === "box") {
-    const schema = block.kind === "box" && depth > 0 ? AtomicLeafBlockSchema : LayoutLeafSchema;
-    value = { ...block, children: children(block.children, schema) };
-  }
-  else if (block.kind === "tabs" || block.kind === "accordion") {
+  if (block.kind === "grid") {
+    value = { ...block, children: children(block.children, LayoutLeafSchema, true) };
+  } else if (block.kind === "box") {
+    const schema = insideBoxOrGrid ? LeafBlockSchema : BoxChildSchema;
+    value = { ...block, children: children(block.children, schema, true) };
+  } else if (block.kind === "tabs" || block.kind === "accordion") {
     const field = block.kind === "tabs" ? "tabs" : "items";
     const schema = block.kind === "tabs" ? TabItemSchema : AccordionItemSchema;
     if (Array.isArray(block[field])) value = { ...block, [field]: block[field].flatMap((item) => {
-      const panel = item && typeof item === "object" ? { ...item, children: children(item.children, ContainerChildSchema) } : item;
+      const panel = item && typeof item === "object" ? { ...item, children: children(item.children, ContainerChildSchema, false) } : item;
       if (schema.safeParse(panel).success) return [panel];
       pending = true;
       return [];

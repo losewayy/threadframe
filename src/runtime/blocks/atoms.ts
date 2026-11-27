@@ -32,6 +32,9 @@ export const renderBox: BlockRenderer<"box"> = (block, context) => {
   const node = el("div", "iui-box");
   node.dataset.direction = block.direction ?? "column";
   node.dataset.align = block.align ?? "start";
+  if (block.justify) node.dataset.justify = block.justify;
+  if (block.wrap !== undefined) node.dataset.wrap = String(block.wrap);
+  if (block.grow) node.dataset.grow = "true";
   node.dataset.gap = block.gap ?? "md";
   node.dataset.padding = block.padding ?? (block.tint || block.border ? "md" : "none");
   node.dataset.radius = block.radius ?? "md";

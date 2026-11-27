@@ -99,10 +99,10 @@ cat docs/example.json | node dist/main.js --export - out/from-stdin.html --embed
 
 | 工具 | 适用场景 | 渲染效果 |
 | --- | --- | --- |
-| `present_calculator` | 显存、预算、吞吐、成本等多参数权衡与配置生成 | 滑块、开关、分段选择、实时指标/柱状图与可复制命令模板 |
-| `present_decision` | 在 2–4 个具体方案之间对比并拍板 | 带优胜高亮的对比矩阵、可选方案卡片与检查清单 |
+| `present_calculator` | 显存、预算、吞吐、成本调参或纯静态 KPI/对比柱图 | 滑块、开关、分段选择（可选）、实时指标/对比条形图与可复制命令模板 |
+| `present_decision` | 在 2–4 个具体方案之间对比（含数值耗时基准）并拍板 | 带优胜高亮与内嵌比例条的对比矩阵、可选方案卡片与检查清单 |
 | `present_diagram` | 分层调用链、数据流水线或依赖拓扑 | 无循环冲突的自动分层连线图（`graph`）、分组框与动态边高亮 |
-| `render_markup` | 自由排版、函数曲线、可筛选排序表格、柔色说明卡 | 类 JSX 短标签直编 `UiSpec`，报错定位到具体行列 |
+| `render_markup` | 耗时/基准对比条、横向柱图、函数曲线、带条形进度列的表格、自由组合排版 | 类 JSX 短标签直编 `UiSpec`，报错定位到具体行列 |
 | `read_threadframe_state` | 仅在上一轮 `--stdio` MCP Apps 传入并保存 `statePath` 时读取 | 只读回传精简状态快照（HTTP 模式自动禁用） |
 
 > `save_threadframe_state` 已配置 `_meta.ui.visibility: ["app"]`，仅供本地 `--stdio` 下卡片按钮保存状态时调用，不会暴露进模型上下文。
@@ -141,9 +141,9 @@ cat docs/example.json | node dist/main.js --export - out/from-stdin.html --embed
 | 轻量排版 | `box`、`text`、`title`、`caption`、`badge`、`divider`、`icon` | 横纵排列、柔色底、实时内联文本与 23 个内置 SVG 图标 |
 | 布局容器 | `grid`、`tabs`、`accordion` | 响应式分栏网格、标签页与折叠面板，隐藏区域仍保持变量同步 |
 
-顶层 `box` 或 `grid` 内允许再嵌一层浅 `box`（仅含 `text`、`title`、`caption`、`badge`、`divider`、`icon`），工具 Schema 静态展开且零 `$ref` 递归。
+顶层 `box`、`tab` 与 `section` 内可自由放置 `grid` 及内层 `box`，且内层 `box` 支持任意叶子积木（`chart`、`stats`、`table`、`plot`、`controls` 与原子组件），工具 Schema 静态展开且零 `$ref` 递归。
 
-Playground 与 CLI `--export` 内置 7 套预设：`gpu-vram-tuner`、`runtime-compare`、`deploy-checklist`、`mcp-architecture`、`composable-workbench`、`svg-visual-lab`、`agent-launch-kit`。
+Playground 与 CLI `--export` 内置 8 套预设：`gpu-vram-tuner`、`runtime-compare`、`deploy-checklist`、`mcp-architecture`、`composable-workbench`、`svg-visual-lab`、`agent-launch-kit`、`latency-benchmark`。
 
 ---
 

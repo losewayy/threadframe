@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { hasCjkText } from "./runtime/display.js";
+import { formatNumber, hasCjkText } from "./runtime/display.js";
 import { evaluateFormula, evaluateNumericOrNull, formulaIdentifiers, type VarScope } from "./runtime/formula.js";
 import { DerivedVarSchema, type ControlItem, type LeafBlock, type UiBlock, type UiSpec } from "./schema/uiSpec.js";
 import { IconNameSchema } from "./schema/atoms.js";
@@ -45,10 +45,15 @@ export const CalculatorInputSchema = z.object({
   title: z.string().min(1),
   subtitle: z.string().optional(),
   badge: z.string().optional(),
-  inputs: z.array(InputSchema).min(1),
+  inputs: z.array(InputSchema).optional(),
   vars: z.array(DerivedVarSchema).optional(),
   metrics: z.array(MetricSchema).optional(),
   bars: z.array(BarSchema).optional(),
+  baseline: z.enum(["min", "max", "first"]).optional(),
+  better: z.enum(["low", "high"]).optional(),
+  unit: z.string().optional(),
+  target: z.number().positive().optional(),
+  targetLabel: z.string().optional(),
   template: z.string().optional(),
   templateLanguage: z.string().regex(/^[a-zA-Z0-9_+-]*$/).optional(),
   caption: z.string().optional(),
@@ -69,7 +74,9 @@ export const DecisionInputSchema = z.object({
   })).min(2).max(4),
   criteria: z.array(z.object({
     label: z.string().min(1),
-    values: z.array(z.string()).min(2).max(4),
+    values: z.array(z.union([z.string(), z.number()])).min(2).max(4),
+    unit: z.string().optional(),
+    better: z.enum(["low", "high"]).optional(),
     winner: z.number().int().min(0).max(3).optional(),
   })).optional(),
   statePath: z.string().optional(),
@@ -196,7 +203,7 @@ function validateFormula(
 }
 
 function compileControls(
-  inputs: CalculatorInput["inputs"],
+  inputs: NonNullable<CalculatorInput["inputs"]>,
   issues: string[],
 ): { controls: ControlItem[]; defaults: Record<string, string | number | boolean> } {
   const used = new Set<string>();
@@ -273,7 +280,8 @@ function validateDerivedVars(
 
 export function compileCalculator(input: CalculatorInput): CompileResult {
   const issues: string[] = [];
-  const { controls, defaults } = compileControls(input.inputs, issues);
+  const rawInputs = input.inputs ?? [];
+  const { controls, defaults } = compileControls(rawInputs, issues);
   const known = new Set(Object.keys(defaults));
   const vars = input.vars ?? [];
   validateDerivedVars(vars, known, issues);
@@ -292,17 +300,24 @@ export function compileCalculator(input: CalculatorInput): CompileResult {
   }
   if (issues.length) return { ok: false, issues };
 
-  const metricsInline = metrics.length <= 3;
-  const controlsBlock: LeafBlock = {
-    kind: "controls",
-    controls,
-    ...(metricsInline && metrics.length ? { metrics } : {}),
-  };
-  const statsBlock: LeafBlock | undefined = !metricsInline
+  const metricsInline = controls.length > 0 && metrics.length <= 3;
+  const controlsBlock: LeafBlock | undefined = controls.length
+    ? { kind: "controls", controls, ...(metricsInline && metrics.length ? { metrics } : {}) }
+    : undefined;
+  const statsBlock: LeafBlock | undefined = !metricsInline && metrics.length
     ? { kind: "stats", columns: metrics.length > 3 ? 3 : 2, items: metrics.map((metric) => ({ ...metric })) }
     : undefined;
   const chartBlock: LeafBlock | undefined = bars.length
-    ? { kind: "chart", mode: "bars", bars: bars.map((bar) => ({ ...bar })) }
+    ? {
+        kind: "chart",
+        mode: "bars",
+        ...(input.baseline ? { baseline: input.baseline } : {}),
+        ...(input.better ? { better: input.better } : {}),
+        ...(input.unit ? { unit: input.unit } : {}),
+        ...(input.target !== undefined ? { target: input.target } : {}),
+        ...(input.targetLabel ? { targetLabel: input.targetLabel } : {}),
+        bars: bars.map((bar) => ({ ...bar })),
+      }
     : undefined;
   const codeBlock: LeafBlock | undefined = input.template
     ? {
@@ -315,11 +330,11 @@ export function compileCalculator(input: CalculatorInput): CompileResult {
   if (statsBlock) secondary.push(statsBlock);
   if (chartBlock) secondary.push(chartBlock);
   if (codeBlock) secondary.push(codeBlock);
-  const dense = input.inputs.length + metrics.length + bars.length + (input.template ? 2 : 0) > 7;
-  const zh = hasCjkText(input.title, input.subtitle, ...input.inputs.map((item) => item.label));
+  const dense = rawInputs.length + metrics.length + bars.length + (input.template ? 2 : 0) > 7;
+  const zh = hasCjkText(input.title, input.subtitle, ...rawInputs.map((item) => item.label), ...bars.map((item) => item.label));
   let blocks: UiBlock[];
   if (dense && codeBlock && (statsBlock || chartBlock)) {
-    const tuneChildren = [controlsBlock, ...(statsBlock ? [statsBlock] : []), ...(chartBlock ? [chartBlock] : [])];
+    const tuneChildren = [...(controlsBlock ? [controlsBlock] : []), ...(statsBlock ? [statsBlock] : []), ...(chartBlock ? [chartBlock] : [])];
     blocks = [{
       kind: "tabs", id: "calculator-views", defaultTab: "tune",
       tabs: [
@@ -328,7 +343,7 @@ export function compileCalculator(input: CalculatorInput): CompileResult {
       ],
     }];
   } else {
-    blocks = [controlsBlock, ...secondary];
+    blocks = [...(controlsBlock ? [controlsBlock] : []), ...secondary];
   }
 
   return {
@@ -379,11 +394,26 @@ export function compileDecision(input: DecisionInput): CompileResult {
       kind: "compare",
       columns: options.map((option) => option.label),
       ...(recommended.length ? { recommendedIndex: recommended[0] } : {}),
-      rows: criteria.map((criterion) => ({
-        criterion: criterion.label,
-        values: criterion.values,
-        ...(criterion.winner !== undefined ? { winnerIndex: criterion.winner } : {}),
-      })),
+      rows: criteria.map((criterion) => {
+        const allNumeric = criterion.values.every((value) => typeof value === "number" && Number.isFinite(value));
+        const numericValues = allNumeric ? (criterion.values as number[]) : undefined;
+        let winnerIndex = criterion.winner;
+        if (winnerIndex === undefined && numericValues && criterion.better) {
+          winnerIndex = numericValues.reduce((best, value, idx) =>
+            criterion.better === "low" ? (value < numericValues[best] ? idx : best)
+              : (value > numericValues[best] ? idx : best), 0);
+        }
+        const values = criterion.values.map((value) =>
+          typeof value === "number" ? `${formatNumber(value)}${criterion.unit ? ` ${criterion.unit}` : ""}` : value);
+        return {
+          criterion: criterion.label,
+          values,
+          ...(numericValues ? { numericValues } : {}),
+          ...(criterion.unit ? { unit: criterion.unit } : {}),
+          ...(criterion.better ? { better: criterion.better } : {}),
+          ...(winnerIndex !== undefined ? { winnerIndex } : {}),
+        };
+      }),
     });
   } else if (recommended.length) {
     blocks.push({ kind: "callout", tone: "success", body: `${zh ? "推荐方案: " : "Recommended: "}${options[recommended[0]].label}` });

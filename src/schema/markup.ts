@@ -7,7 +7,7 @@ import {
   parseMarkup, MarkupSyntaxError, type MarkupAttribute, type MarkupElement, type MarkupNode,
 } from "./markupSyntax.js";
 import {
-  markupTags, atomicTags, autoIdTags, tagUsageHint, type BlockLevel, type ChildRule, type MarkupTag,
+  markupTags, autoIdTags, tagUsageHint, type BlockLevel, type ChildRule, type MarkupTag,
 } from "./markupTags.js";
 import {
   InnerBoxBlockSchema, UiSpecSchema, actionAssignmentIssues, choiceAssignmentIssues, declaredControls,
@@ -36,7 +36,7 @@ interface FormulaSource {
 }
 
 const MAX_ISSUES = 12;
-const numericFormulaTags = new Set(["metric", "bar", "curve", "point", "node", "rect", "circle", "line"]);
+const numericFormulaTags = new Set(["metric", "bar", "chart", "curve", "point", "node", "rect", "circle", "line"]);
 const controlTags = new Set(["slider", "toggle", "select"]);
 const formulaField = (name: string) => name === "formula" || name.endsWith("Formula");
 const fail = (offset: number, message: string): never => { throw new MarkupSyntaxError(message, offset); };
@@ -178,7 +178,7 @@ class MarkupCompiler {
           return;
         }
         const tag = this.definition(node);
-        if (level !== "atomic" && controlTags.has(node.name)) {
+        if (controlTags.has(node.name)) {
           const control = this.element(node, tag);
           if (control) controls.push(control as ControlItem);
           return;
@@ -209,14 +209,17 @@ class MarkupCompiler {
           return;
         }
         if (!tag.block) fail(node.offset, `<${node.name}> belongs inside its parent widget`);
-        if (level === "atomic" && !atomicTags.has(node.name)) {
-          fail(node.offset, `a nested <box> accepts only text, title, caption, badge, divider, and icon; move <${node.name}> out one level`);
+        if (level === "leaf" && (node.name === "box" || node.name === "grid" || node.name === "tabs" || node.name === "accordion")) {
+          fail(node.offset, `nested <box> accepts only leaf blocks, not <${node.name}>; move <${node.name}> out one level`);
         }
-        if (level !== "root" && (node.name === "tabs" || node.name === "accordion" || (node.name === "grid" && level !== "panel"))) {
+        if (level !== "root" && (node.name === "tabs" || node.name === "accordion")) {
           fail(node.offset, `move <${node.name}> to the top level`);
         }
-        const definition = node.name === "box" && level !== "root"
-          ? { ...tag, schema: InnerBoxBlockSchema, blocks: "atomic" as const }
+        if (node.name === "grid" && level === "grid") {
+          fail(node.offset, "move nested <grid> out to top level, <box>, or <tab>");
+        }
+        const definition = node.name === "box" && (level === "box" || level === "grid")
+          ? { ...tag, schema: InnerBoxBlockSchema, blocks: "leaf" as const }
           : tag;
         const block = this.element(node, definition);
         if (block) blocks.push(block as UiBlock);

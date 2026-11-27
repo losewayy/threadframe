@@ -25,6 +25,10 @@
   margin-inline: auto;
 }
 
+.iui-plot.horizontal .iui-vector-canvas {
+  width: min(100%, 29rem);
+}
+
 .iui-curve-plot .iui-vector-canvas {
   width: min(100%, 22.5rem);
 }
