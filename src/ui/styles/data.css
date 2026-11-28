@@ -519,7 +519,7 @@
 
 .iui-vector-canvas.iui-graph {
   --iui-graph-edge: color-mix(in srgb, var(--iui-muted) 74%, var(--iui-surface));
-  width: min(var(--iui-graph-width, 100%), max(100%, calc(var(--iui-graph-width, 100%) * .8)));
+  width: min(var(--iui-graph-width, 100%), max(100%, calc(var(--iui-graph-width, 100%) * .62)));
   max-width: none;
   margin-inline: auto;
 }
@@ -535,13 +535,17 @@
 .iui-graph-node.warn { --iui-node-tone: var(--iui-warn); }
 
 .iui-graph-box {
-  fill: color-mix(in srgb, var(--iui-node-tone) 9%, transparent);
-  transition: fill 160ms;
+  fill: color-mix(in srgb, var(--iui-node-tone) 10%, transparent);
+  stroke: color-mix(in srgb, var(--iui-node-tone) 28%, transparent);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  transition: fill 160ms, stroke 160ms;
 }
 
 .iui-graph-node:hover .iui-graph-box,
 .iui-graph-node.selected .iui-graph-box {
-  fill: color-mix(in srgb, var(--iui-node-tone) 17%, transparent);
+  fill: color-mix(in srgb, var(--iui-node-tone) 18%, transparent);
+  stroke: color-mix(in srgb, var(--iui-node-tone) 55%, transparent);
 }
 
 .iui-graph-node:focus-visible .iui-graph-box {
@@ -565,10 +569,15 @@
 .iui-graph-node.selected .iui-graph-label { fill: var(--iui-node-tone); }
 
 .iui-graph-role,
-.iui-graph-value,
-.iui-graph-edge-label {
+.iui-graph-value {
   fill: var(--iui-muted);
   font-size: 12px;
+}
+
+.iui-graph-edge-label {
+  fill: var(--iui-muted);
+  font-size: 11.5px;
+  font-weight: 550;
 }
 
 .iui-graph-edge {
@@ -581,12 +590,13 @@
 .iui-graph-edge.dashed { stroke-dasharray: 4 4; }
 .iui-graph-arrow { fill: var(--iui-graph-edge); }
 
-.iui-graph-edge-label {
-  stroke: var(--iui-surface);
-  stroke-linejoin: round;
-  stroke-width: 4px;
-  paint-order: stroke;
+.iui-graph-edge-pill {
+  fill: color-mix(in srgb, var(--iui-surface) 92%, var(--iui-canvas));
+  stroke: var(--iui-border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 
+.iui-graph-edge-pill.active { stroke: color-mix(in srgb, var(--iui-accent) 50%, transparent); }
 .iui-graph-edge.active { stroke: var(--iui-accent); stroke-width: 1.75; }
 .iui-graph-arrow.active, .iui-graph-edge-label.active { fill: var(--iui-accent); }

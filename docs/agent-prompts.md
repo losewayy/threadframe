@@ -15,7 +15,7 @@ Adding a short project or user rule makes models trigger cards much more consist
 When explaining tunable trade-offs, comparing options or benchmarks/latencies, walking through a flow/topology, plotting a parameter-linked curve, or comparing tabular metrics, proactively render one compact ThreadFrame card (~450px height) instead of a wall of static text:
 - Use `present_calculator` for sliders/toggles/selects with live metrics or static KPI/comparison bars.
 - Use `present_decision` for 2–4 option trade-offs (supports numeric criteria with `unit` & `better` for inline comparison bars).
-- Use `present_diagram` for node/edge flows (never compute SVG coordinates by hand).
+- Use `present_diagram` for node/edge flows (never compute SVG coordinates by hand; keep node/edge labels concise and put file paths or long notes in `detail`).
 - Use `render_markup` for latency/benchmark comparison bars (`<chart better="low" baseline="min">` or `<plot mode="bar" orientation="horizontal">`), live curves (`<plot><curve/></plot>`), or sortable/bar tables (`<table>` with `<column ... bar/>`).
 - Stay text-only for simple factual Q&A, single command output, or isolated error debugging.
 - Do not pass `embedPath` in native MCP Apps hosts. Pass `statePath` only if the user asks to remember selections locally over `--stdio`.

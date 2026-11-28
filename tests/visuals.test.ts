@@ -51,6 +51,56 @@ test("graph layout is deterministic, bounded, non-overlapping, and survives cycl
   }
 });
 
+test("graph layout auto-switches wide multi-layer graphs to TB, wraps long labels, and prevents edge label overlaps", () => {
+  const nodes = [
+    { id: "cal", label: "硬件校准 (工单 1 进行中)", role: "第 1 层 · 硬件校准与探针" },
+    { id: "cost", label: "代价模型与图调度 (工单 1+6)", role: "第 2 层 · 运行时调度与计算图" },
+    { id: "mmq", label: "黄金 MMQ 与 Codec (工单 2)", role: "第 3 层 · GPU 算子物理极限" },
+    { id: "mla", label: "Attention & MLA (工单 3)", role: "第 3 层 · GPU 算子物理极限" },
+    { id: "gdn", label: "分块 GDN 递推 (工单 4)", role: "第 3 层 · GPU 算子物理极限" },
+    { id: "gemv", label: "冷流 GEMV & 融合尾 (工单 5)", role: "第 3 层 · GPU 算子物理极限" },
+    { id: "int", label: "集成接线与全量验证", role: "第 4 层 · 集成验证与门禁" },
+  ];
+  const edges = [
+    { from: "cal", to: "cost", label: "实测档案 / Tile 评分" },
+    { from: "cost", to: "mmq", label: "派发 INT8 MMQ / Tile" },
+    { from: "cost", to: "mla", label: "选分块注意力与 MLA" },
+    { from: "cost", to: "gdn", label: "派发分块 TF32 递推" },
+    { from: "cost", to: "gemv", label: "选 warp 几何与融合路径" },
+    { from: "mmq", to: "int", label: "候选 ID / API 对接" },
+    { from: "mla", to: "int", label: "Split-KV / API 对接" },
+    { from: "gdn", to: "int", label: "重排与核签名对接" },
+    { from: "gemv", to: "int", label: "Bias -> KV / FWHT" },
+  ];
+
+  const auto = layoutGraph(nodes, edges, "auto");
+  assert.equal(auto.direction, "TB");
+  assert.ok(auto.width <= 840, `auto TB width ${auto.width} should stay compact`);
+
+  for (const dir of ["LR", "TB"] as const) {
+    const layout = layoutGraph(nodes, edges, dir);
+    assertDisjoint(layout.nodes, layout.width, layout.height);
+    assert.ok(layout.nodes.every((n) => !n.labelLines.join("").includes("…")), `${dir} should fit titles without truncation`);
+    if (dir === "TB") assert.ok(layout.nodes.some((n) => n.labelLines.length >= 2), "TB should wrap long titles across lines");
+    const labelRects = layout.edges
+      .filter((e) => e.labelWidth && e.labelHeight)
+      .map((e) => ({
+        x: e.labelX - e.labelWidth! / 2,
+        y: e.labelY - e.labelHeight! / 2,
+        width: e.labelWidth!,
+        height: e.labelHeight!,
+      }));
+    assertDisjoint(labelRects, layout.width, layout.height);
+    for (const label of labelRects) {
+      for (const box of layout.nodes) {
+        const hit = label.x < box.x + box.width && box.x < label.x + label.width
+          && label.y < box.y + box.height && box.y < label.y + label.height;
+        assert.equal(hit, false, `${dir}: edge label overlaps node ${box.id}`);
+      }
+    }
+  }
+});
+
 test("curve sampling breaks on undefined points and recomputes with scope variables", () => {
   assert.equal(Number.isFinite(evaluateNumericSample("1 / x", { x: 0 })), false);
   assert.equal(evaluateNumericOrNull("1 / x", { x: 0 }), null);

@@ -13,6 +13,21 @@ function active(expr: string, scope: VarScope): boolean {
   return value.length > 0 && value !== "false" && value !== "0";
 }
 
+function appendLines(x: number, y: number, lines: readonly string[], lineHeight: number, className: string): SVGTextElement {
+  const text = svgText(x, y, lines[0] ?? "", className);
+  if (lines.length > 1) {
+    text.textContent = "";
+    lines.forEach((line, idx) => {
+      const span = svgNode("tspan");
+      span.setAttribute("x", String(x));
+      if (idx > 0) span.setAttribute("dy", String(lineHeight));
+      span.textContent = line;
+      text.appendChild(span);
+    });
+  }
+  return text;
+}
+
 export const renderGraph: BlockRenderer<"graph"> = (block, context) => {
   const { state, bindings } = context;
   const key = state.containerKey(block);
@@ -32,13 +47,20 @@ export const renderGraph: BlockRenderer<"graph"> = (block, context) => {
     const arrow = svgNode("polygon", "iui-graph-arrow");
     arrow.setAttribute("points", route.arrow);
     canvas.append(path, arrow);
+    let pill: SVGRectElement | undefined;
     let label: SVGTextElement | undefined;
-    if (route.label) {
-      label = svgText(route.labelX, route.labelY, route.label, "iui-graph-edge-label");
+    if (route.labelLines?.length && route.labelWidth && route.labelHeight) {
+      pill = svgNode("rect", "iui-graph-edge-pill");
+      pill.setAttribute("x", String(route.labelX - route.labelWidth / 2));
+      pill.setAttribute("y", String(route.labelY - route.labelHeight / 2));
+      pill.setAttribute("width", String(route.labelWidth));
+      pill.setAttribute("height", String(route.labelHeight));
+      pill.setAttribute("rx", "6");
+      const firstY = route.labelY - ((route.labelLines.length - 1) * 14) / 2 + 4;
+      label = appendLines(route.labelX, firstY, route.labelLines, 14, "iui-graph-edge-label");
       label.setAttribute("text-anchor", "middle");
-      canvas.appendChild(label);
     }
-    return { edge, path, arrow, label };
+    return { edge, path, arrow, pill, label };
   });
   const detail = el("div", "iui-graph-detail");
   detail.setAttribute("role", "status");
@@ -56,7 +78,7 @@ export const renderGraph: BlockRenderer<"graph"> = (block, context) => {
     boxRect.setAttribute("height", String(box.height));
     boxRect.setAttribute("rx", "12");
     group.appendChild(boxRect);
-    const labelY = box.y + (subtitle || node.valueFormula ? 24 : 28);
+    const labelY = box.y + 23;
     const iconWidth = node.icon ? 22 : 0;
     if (node.icon) {
       const pictogram = icon(node.icon);
@@ -67,11 +89,13 @@ export const renderGraph: BlockRenderer<"graph"> = (block, context) => {
       pictogram.setAttribute("height", "16");
       group.appendChild(pictogram);
     }
-    group.appendChild(svgText(box.x + 12 + iconWidth, labelY, fitGraphLabel(node.label, box.width - 24 - iconWidth), "iui-graph-label"));
-    if (subtitle) group.appendChild(svgText(box.x + 12, box.y + 42, fitGraphLabel(subtitle, box.width - 24), "iui-graph-role"));
-    const value = node.valueFormula
-      ? svgText(box.x + 12, box.y + (subtitle ? 60 : 42), "", "iui-graph-value")
-      : undefined;
+    group.appendChild(appendLines(box.x + 12 + iconWidth, labelY, box.labelLines, 18, "iui-graph-label"));
+    const subStartY = labelY + (box.labelLines.length - 1) * 18 + 18;
+    if (box.subtitleLines.length) {
+      group.appendChild(appendLines(box.x + 12, subStartY, box.subtitleLines, 15, "iui-graph-role"));
+    }
+    const valueY = subStartY + (box.subtitleLines.length ? box.subtitleLines.length * 15 + 2 : 0);
+    const value = node.valueFormula ? svgText(box.x + 12, valueY, "", "iui-graph-value") : undefined;
     if (value) group.appendChild(value);
     group.addEventListener("click", () => selectNode(node.id, true));
     group.addEventListener("keydown", (event) => {
@@ -110,8 +134,11 @@ export const renderGraph: BlockRenderer<"graph"> = (block, context) => {
       if (target && nodeViews.some((view) => view.node.id === target)) selectNode(target);
     });
   }
-  // Draw labels last so later edge paths never strike through them.
-  for (const view of edgeViews) if (view.label) canvas.appendChild(view.label);
+  // Draw edge pills and labels after nodes/paths so edge text stays readable above lines.
+  for (const view of edgeViews) {
+    if (view.pill) canvas.appendChild(view.pill);
+    if (view.label) canvas.appendChild(view.label);
+  }
   viewport.appendChild(canvas);
   wrap.appendChild(viewport);
   if (block.caption) wrap.appendChild(el("p", "iui-vector-caption", block.caption));
@@ -122,13 +149,14 @@ export const renderGraph: BlockRenderer<"graph"> = (block, context) => {
         if (value && node.valueFormula) {
           const num = evaluateNumericOrNull(node.valueFormula, scope);
           const result = num === null ? "—" : `${formatNumber(num)}${node.unit ? ` ${node.unit}` : ""}`;
-          value.textContent = fitGraphLabel(result, valueWidth);
+          value.textContent = fitGraphLabel(result, valueWidth, 12);
         }
       }
       for (const view of edgeViews) {
         const on = view.edge?.activeFormula ? active(view.edge.activeFormula, scope) : false;
         view.path.classList.toggle("active", on);
         view.arrow.classList.toggle("active", on);
+        view.pill?.classList.toggle("active", on);
         view.label?.classList.toggle("active", on);
       }
     },

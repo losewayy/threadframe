@@ -28,7 +28,7 @@ export const GraphBlockSchema = z.object({
   id: z.string().optional(),
   title: z.string().optional(),
   selectVar: z.string().regex(/^[A-Za-z_]\w*$/).optional(),
-  direction: z.enum(["LR", "TB"]).default("LR"),
+  direction: z.enum(["auto", "LR", "TB"]).default("auto"),
   nodes: z.array(GraphNodeSchema).min(1),
   edges: z.array(GraphEdgeSchema).default([]),
   caption: z.string().optional(),

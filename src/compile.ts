@@ -86,7 +86,7 @@ export const DiagramInputSchema = z.object({
   title: z.string().min(1),
   subtitle: z.string().optional(),
   badge: z.string().optional(),
-  direction: z.enum(["LR", "TB"]).optional(),
+  direction: z.enum(["auto", "LR", "TB"]).optional(),
   selectVar: IdSchema.optional(),
   nodes: z.array(z.object({
     id: IdSchema.optional(),
@@ -501,7 +501,7 @@ export function compileDiagram(input: DiagramInput): CompileResult {
   blocks.push({
     kind: "graph",
     ...(input.selectVar ? { selectVar: input.selectVar } : {}),
-    direction: input.direction ?? "LR",
+    direction: input.direction ?? "auto",
     nodes,
     edges: edges.map(({ activeFormula, dashed, label, from, to }) => ({
       from, to, ...(label ? { label } : {}), ...(activeFormula ? { activeFormula } : {}), ...(dashed ? { dashed } : {}),
